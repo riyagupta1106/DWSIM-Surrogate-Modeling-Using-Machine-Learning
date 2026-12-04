@@ -289,10 +289,10 @@ else:
 
         # Generate and show AI response
         with st.chat_message("assistant"):
-            with st.spinner("Analyzing model knowledge..."):
+            with st.spinner("Analyzing model knowledge...")model="gemini-2.5-flash-lite",
                 try:
                     response = client.models.generate_content(
-                        model="gemini-2.5-flash",
+                        model="gemini-2.5-flash-lite",
                         contents=user_query,
                         config=types.GenerateContentConfig(
                             system_instruction=model_knowledge_base,
