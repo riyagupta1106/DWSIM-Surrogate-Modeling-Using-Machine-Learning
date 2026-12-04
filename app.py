@@ -238,3 +238,68 @@ else:
             ### Welcome to the Dashboard
             Use the **Feed Control Panel** on the left to configure your operating conditions, then click **Simulate & Predict** to view real-time distillate and bottoms responses.
             """)
+            
+import os
+import streamlit as st
+from google import genai
+from google.genai import types
+
+# --- AI MODEL ASSISTANT SECTION ---
+st.divider()
+st.subheader("🤖 Ask the Surrogate Model Assistant")
+st.caption("Ask any question about this DWSIM surrogate model, algorithm choices, or your current predictions.")
+
+# 1. Fetch API key securely from Streamlit Cloud Secrets (or local environment)
+api_key = st.secrets.get("GEMINI_API_KEY", os.getenv("GEMINI_API_KEY"))
+
+if not api_key:
+    st.warning("⚠️ API Key not found. Please add GEMINI_API_KEY in Streamlit Secrets.")
+else:
+    client = genai.Client(api_key=api_key)
+
+    # 2. Customize this text with your exact slider/prediction variables from above!
+    # Replace the placeholder text inside { } with your actual variable names if different.
+    model_knowledge_base = """
+    You are the dedicated AI assistant for this DWSIM Chemical Process Surrogate Modeling web app.
+    Your ONLY purpose is to answer visitor questions about:
+    1. Project Overview: A Benzene-Toluene binary distillation surrogate model trained on thermodynamic data generated via DWSIM Python automation.
+    2. Machine Learning Architecture: Uses Random Forest Regressor as the primary model (chosen for native multi-output support and stability on deterministic simulation data) and XGBoost as a fallback.
+    3. Inputs & Outputs: Takes Feed Temperature, Feed Pressure, Feed Flow Rate, and Feed Composition to predict 10 distillation column outcomes (Distillate & Bottoms temperatures, flow rates, and Benzene/Toluene purities) in milliseconds.
+
+    Strict Rules:
+    - Answer clearly, concisely, and accurately based on the facts above and chemical engineering principles.
+    - If a user asks about anything unrelated to this project, DWSIM, machine learning surrogate modeling, or chemical distillation, politely refuse and guide them back to asking about the model.
+    """
+
+    # 3. Initialize chat history so messages stay on screen
+    if "messages" not in st.session_state:
+        st.session_state.messages = []
+
+    # 4. Display previous chat messages
+    for msg in st.session_state.messages:
+        with st.chat_message(msg["role"]):
+            st.markdown(msg["content"])
+
+    # 5. Chat input box for visitors
+    if user_query := st.chat_input("e.g., Why did you use Random Forest instead of Neural Networks?"):
+        # Show user's question
+        st.session_state.messages.append({"role": "user", "content": user_query})
+        with st.chat_message("user"):
+            st.markdown(user_query)
+
+        # Generate and show AI response
+        with st.chat_message("assistant"):
+            with st.spinner("Analyzing model knowledge..."):
+                try:
+                    response = client.models.generate_content(
+                        model="gemini-2.5-flash",
+                        contents=user_query,
+                        config=types.GenerateContentConfig(
+                            system_instruction=model_knowledge_base,
+                            temperature=0.2,
+                        ),
+                    )
+                    st.markdown(response.text)
+                    st.session_state.messages.append({"role": "assistant", "content": response.text})
+                except Exception as e:
+                    st.error(f"Error communicating with AI: {e}")
